@@ -47,6 +47,12 @@ svg { display: block; }
 
 /* Frame */
 #backdrop { position: fixed; inset: calc(var(--blur) * -2.2); background-size: cover; background-position: center; filter: blur(var(--blur)); }
+.drag { display: none; }
+/* Installed on a computer: the background runs under the window buttons, and the top strip moves the window */
+.wco { --top: env(titlebar-area-height, 33px); }
+.wco .drag { display: block; position: fixed; z-index: 7; left: env(titlebar-area-x, 0); top: env(titlebar-area-y, 0); width: env(titlebar-area-width, calc(100% - 140px)); height: var(--top); -webkit-app-region: drag; app-region: drag; }
+.wco #app { padding-top: var(--top); }
+.wco .bar { height: 58px; padding-top: 0; }
 #app { position: relative; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .side { display: contents; }
 .bar { order: 0; height: calc(58px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 18px 0; display: flex; align-items: center; justify-content: space-between; background: var(--glass); }
@@ -335,6 +341,9 @@ input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px;
   .swap { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 860px) {
+  .wco #app { padding-top: var(--top); }
+  .wco .update { top: calc(var(--top) + 16px); }
+  .wco .sheet { top: calc(var(--top) + 2px); }
   #app { grid-template: minmax(0, 1fr) / 232px minmax(0, 1fr); gap: 14px; padding: 14px; }
   .side { display: flex; flex-direction: column; background: var(--glass); border: 1px solid var(--line); overflow-y: auto; }
   .bar { height: 72px; flex: none; padding: 0 18px; background: none; }

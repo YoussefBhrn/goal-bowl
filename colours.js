@@ -126,7 +126,6 @@ let pictureTimer;
 function paintApp(later = false) {
   const now = look(), root = document.documentElement;
   root.style.cssText = derive(now.c) + `;--serif:${FONTS[now.font].css};--blur:${now.blur}px;--panel:${root.dataset.panel || 90}%`;
-  $('meta[name="theme-color"]').content = now.c.bg;
   // Redrawing the picture is slow, so while a colour is being dragged it waits for a pause
   clearTimeout(pictureTimer);
   if (later) pictureTimer = setTimeout(paintPicture, 160); else paintPicture();
@@ -152,8 +151,11 @@ async function setPanel(picture) {
   }
   const { c, fade } = look();
   root.dataset.panel = picture ? Math.max(fade, clearest(sampled.pixels, c)) : 100;
+  // The installed app's window buttons sit on this colour, so it matches the picture behind them
+  $('meta[name="theme-color"]').content = picture && sampled.pixels.length ? average(sampled.pixels.slice(16, 24)) : c.bg;
   root.style.setProperty("--panel", root.dataset.panel + "%");
 }
+const average = (list) => toHex([0, 1, 2].map((i) => list.reduce((sum, h) => sum + rgb(h)[i], 0) / list.length));
 function clearest(pixels, c) {
   if (!pixels.length) return 90;
   const ink = derive(c).match(/--ink:(#\w+)/)[1], goal = Math.min(5, contrast(ink, c.bg));

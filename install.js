@@ -45,6 +45,14 @@ async function watchForUpdates() {
   } catch { /* the app still works, just not offline */ }
 }
 
+/* ---------- Window ---------- */
+// On a computer the installed app runs right up to the top edge, with the window buttons over its background
+function fitWindow() {
+  document.documentElement.classList.toggle("wco", !!navigator.windowControlsOverlay?.visible);
+}
+navigator.windowControlsOverlay?.addEventListener("geometrychange", fitWindow);
+fitWindow();
+
 /* ---------- Installing ---------- */
 let installPrompt = null;
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
