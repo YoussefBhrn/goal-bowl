@@ -167,6 +167,165 @@ language sql security definer set search_path = '' as $$
   delete from public.blocks where blocker = auth.uid() and blocked = p_id;
 $$;
 
+-- ---------- Notifications ----------
+-- Each device that allows notifications leaves an address here. Messages wait in the outbox
+-- until the "notify" function (supabase/functions/notify) sends them.
+do $$ begin
+  create extension if not exists pg_net;
+  create extension if not exists pg_cron;
+exception when others then raise notice 'Background jobs are not available here';
+end $$;
+create schema if not exists private;
+revoke all on schema private from public;
+create table if not exists private.config (k text primary key, v text not null);
+insert into private.config values ('notify_secret', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')) on conflict do nothing;
+
+create table if not exists public.push_subs (
+  endpoint text primary key check (endpoint ~ '^https://' and length(endpoint) < 1000),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  p256dh text not null check (length(p256dh) < 200),
+  auth text not null check (length(auth) < 100),
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_user on public.push_subs (user_id);
+create table if not exists public.outbox (
+  id bigserial primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null, body text not null, tag text not null, url text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.reminded (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  draw_at numeric not null, kind text not null,
+  primary key (user_id, draw_at, kind)
+);
+alter table public.push_subs enable row level security;
+alter table public.outbox enable row level security;
+alter table public.reminded enable row level security;
+revoke all on public.push_subs, public.outbox, public.reminded from anon, authenticated;
+
+create or replace function public.save_push(p_endpoint text, p_p256dh text, p_auth text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  insert into public.push_subs (endpoint, user_id, p256dh, auth) values (p_endpoint, auth.uid(), p_p256dh, p_auth)
+  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+  delete from public.push_subs where user_id = auth.uid() and endpoint not in
+    (select endpoint from public.push_subs where user_id = auth.uid() order by created_at desc limit 10);
+end $$;
+create or replace function public.drop_push(p_endpoint text) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.push_subs where endpoint = p_endpoint and user_id = auth.uid();
+$$;
+
+-- Wakes the sender straight away. Does nothing where background jobs aren't available.
+create or replace function public.kick() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then return; end if;
+  execute 'select net.http_post(url := $1, body := ''{}''::jsonb, headers := $2)'
+    using 'https://prpjqavtmqzdrjtpfrch.supabase.co/functions/v1/notify',
+      jsonb_build_object('content-type', 'application/json', 'x-secret', (select v from private.config where k = 'notify_secret'));
+end $$;
+
+-- Queues a message, if the person has a device to send it to and hasn't switched that kind off
+create or replace function public.queue(p_user uuid, p_kind text, p_title text, p_body text, p_url text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.push_subs where user_id = p_user) then return false; end if;
+  if exists (select 1 from public.saves where user_id = p_user and data -> 'alerts' -> p_kind = 'false'::jsonb) then return false; end if;
+  insert into public.outbox (user_id, title, body, tag, url) values (p_user, left(p_title, 120), left(p_body, 200), p_kind, p_url);
+  return true;
+end $$;
+
+create or replace function public.on_friendship() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare who text;
+begin
+  if tg_op = 'INSERT' then
+    select username into who from public.profiles where id = new.sender;
+    if public.queue(new.receiver, 'friends', '@' || who || ' wants to be friends', 'Open the app to accept.', '#go=friends') then perform public.kick(); end if;
+  elsif new.accepted and not old.accepted then
+    select username into who from public.profiles where id = new.receiver;
+    if public.queue(new.sender, 'friends', '@' || who || ' accepted', 'You can see each other''s profiles now.', '#go=friends') then perform public.kick(); end if;
+  end if;
+  return null;
+end $$;
+drop trigger if exists friendship_news on public.friendships;
+create trigger friendship_news after insert or update on public.friendships for each row execute function public.on_friendship();
+
+create or replace function public.on_card() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare goal text := new.card -> 'now' ->> 'text'; who text; sent boolean := false; f uuid;
+begin
+  if goal is null or goal = '' or goal is not distinct from old.card -> 'now' ->> 'text' then return null; end if;
+  who := coalesce(nullif(new.card ->> 'name', ''), '@' || new.username);
+  for f in select case when sender = new.id then receiver else sender end from public.friendships where accepted and new.id in (sender, receiver) loop
+    sent := public.queue(f, 'goals', left(who, 40) || ' is learning ' || left(goal, 80), 'Tap to see, or borrow it for your bowl.', '#go=friends') or sent;
+  end loop;
+  if sent then perform public.kick(); end if;
+  return null;
+end $$;
+drop trigger if exists card_news on public.profiles;
+create trigger card_news after update of card on public.profiles for each row execute function public.on_card();
+
+-- Draw reminders: the evening before (6 hours ahead) and the morning of (9 in the morning, the person's own time)
+create or replace function public.queue_reminders() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r record; now_ms numeric := extract(epoch from now()) * 1000; n integer := 0; h numeric := 3600000;
+begin
+  for r in
+    select s.user_id, d.at, s.data -> 'active' ->> 'text' as goal from public.saves s
+    cross join lateral (select case when jsonb_typeof(s.data -> 'active' -> 'end') = 'number' then (s.data -> 'active' ->> 'end')::numeric
+      when jsonb_typeof(s.data -> 'nextDraw') = 'number' and (s.data ->> 'nextDraw')::numeric > 0 then (s.data ->> 'nextDraw')::numeric end as at) d
+    where d.at between now_ms - 34 * h and now_ms + 7 * h and exists (select 1 from public.push_subs p where p.user_id = s.user_id)
+  loop
+    if now_ms between r.at - 6 * h and r.at then
+      insert into public.reminded values (r.user_id, r.at, 'eve') on conflict do nothing;
+      if found and public.queue(r.user_id, 'draw', case when r.goal is null then 'Your next draw is tomorrow' else 'Your month with ' || left(r.goal, 60) || ' ends tomorrow' end,
+        'Add anything you want to the bowl before then.', '#go=bowl') then n := n + 1; end if;
+    elsif now_ms between r.at + 9 * h and r.at + 33 * h then
+      insert into public.reminded values (r.user_id, r.at, 'day') on conflict do nothing;
+      if found and public.queue(r.user_id, 'draw', 'It''s draw day', 'Pick what you''ll learn next.', '#go=bowl') then n := n + 1; end if;
+    end if;
+  end loop;
+  if n > 0 then perform public.kick(); end if;
+  return n;
+end $$;
+
+-- For the notify function only. It proves who it is with the secret above.
+create or replace function public.take_outbox(p_secret text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare out jsonb;
+begin
+  if p_secret is distinct from (select v from private.config where k = 'notify_secret') then raise exception 'wrong secret'; end if;
+  with taken as (delete from public.outbox where id in (select id from public.outbox order by id limit 300) returning *)
+  select coalesce(jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'p256dh', p.p256dh, 'auth', p.auth,
+    'message', jsonb_build_object('title', t.title, 'body', t.body, 'tag', t.tag, 'url', t.url))), '[]'::jsonb)
+  into out from taken t join public.push_subs p on p.user_id = t.user_id
+  where t.created_at > now() - interval '1 day';
+  return out;
+end $$;
+create or replace function public.drop_dead_push(p_secret text, p_endpoint text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_secret is distinct from (select v from private.config where k = 'notify_secret') then raise exception 'wrong secret'; end if;
+  delete from public.push_subs where endpoint = p_endpoint;
+end $$;
+
+do $$ begin
+  if to_regclass('cron.job') is not null then
+    perform cron.schedule('goalbowl-reminders', '*/10 * * * *', 'select public.queue_reminders(); select public.kick();');
+  end if;
+end $$;
+
+revoke execute on function public.kick(), public.queue(uuid, text, text, text, text), public.on_friendship(), public.on_card(), public.queue_reminders()
+  from public, anon, authenticated;
+revoke execute on function public.save_push(text, text, text), public.drop_push(text) from public, anon;
+grant execute on function public.save_push(text, text, text), public.drop_push(text) to authenticated;
+-- Anyone may try, but without the secret they get nothing
+grant execute on function public.take_outbox(text), public.drop_dead_push(text, text) to anon, authenticated;
+
 -- Only signed-in people may call these. Checking whether a username is free is the one exception.
 revoke execute on function public.username_free(text), public.start_profile(text), public.me(), public.delete_account(), public.get_save(),
   public.push_save(jsonb, integer), public.publish_card(jsonb), public.people(), public.friend_card(uuid), public.request_friend(text),

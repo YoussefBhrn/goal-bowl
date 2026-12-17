@@ -326,6 +326,7 @@ async function signOut(sure) {
         <button class="btn" data-do="close">Stay</button><button class="btn quiet" data-do="sign-out-anyway">Sign out anyway</button>`);
     }
   }
+  await pushOff(true);
   const a = account();
   if (a?.access) ask("/auth/v1/logout?scope=local", {}, a.access).catch(() => {});
   closeSheet();
@@ -394,6 +395,7 @@ const accountActions = {
       <div><label for="a-sure">Type your ${account().username ? "username" : "email"} to confirm</label><input id="a-sure" name="sure" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>`, "Delete everything", async (data) => {
       const a = account();
       if (data.get("sure").trim().replace(/^@/, "").toLowerCase() !== (a.username || a.email).toLowerCase()) throw plainly("That doesn't match.");
+      await pushOff(true);
       await rpc("delete_account");
       closeSheet(); clearDevice(); toast("Your account is gone");
     });

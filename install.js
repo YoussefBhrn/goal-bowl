@@ -45,6 +45,31 @@ async function watchForUpdates() {
   } catch { /* the app still works, just not offline */ }
 }
 
+/* ---------- What's new ---------- */
+// After an update, a short page says what changed before the app carries on
+const SEEN = "goalbowl.version";
+function showNews() {
+  let seen = null, used = false;
+  try { seen = localStorage.getItem(SEEN); used = localStorage.getItem(STORE) !== null; localStorage.setItem(SEEN, APP_VERSION); } catch { return; }
+  if (seen === APP_VERSION || (!seen && !used) || !APP_NEWS.length) return; // nothing new, or a brand new person
+  const box = document.createElement("dialog");
+  box.className = "news";
+  box.setAttribute("aria-labelledby", "news-title");
+  box.innerHTML = `<div class="news-card"><small>Version ${esc(APP_VERSION)}</small><h2 id="news-title">What's new</h2>
+    <ul class="news-list">${APP_NEWS.map((n, i) => `<li class="c${i % 5}" style="--n:${i};--r:${[-3, 2.5, -1.5, 3, -2][i % 5]}deg">${esc(n)}</li>`).join("")}</ul>
+    <button class="btn" data-news-ok style="--n:${APP_NEWS.length}">Okay</button></div>`;
+  document.body.append(box);
+  const done = () => {
+    if (box.classList.contains("leaving")) return;
+    box.classList.add("leaving");
+    setTimeout(() => box.remove(), calm() ? 0 : 450);
+  };
+  box.addEventListener("cancel", (e) => { e.preventDefault(); done(); });
+  $("[data-news-ok]", box).addEventListener("click", done);
+  box.showModal();
+  $("[data-news-ok]", box).focus({ preventScroll: true });
+}
+
 /* ---------- Window ---------- */
 // On a computer the installed app runs right up to the top edge, with the window buttons over its background
 function fitWindow() {

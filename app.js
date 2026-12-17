@@ -83,6 +83,7 @@ function clean(raw) {
     active: r.active && typeof r.active === "object" ? goal(r.active) : null,
     past: list(r.past).map(goal),
     nextDraw: num(r.nextDraw),
+    alerts: Object.fromEntries(Object.keys(ALERTS).map((k) => [k, r.alerts?.[k] !== false])),
   };
 }
 function load() {
@@ -572,6 +573,7 @@ const actions = {
   ...socialActions,
   ...installActions,
   ...accountActions,
+  ...notifyActions,
   ideas: () => $("#inside")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }),
   cat(el) {
     const left = $(".cats").scrollLeft;
@@ -695,6 +697,8 @@ go(view);
 // A friend's link opens the app with their profile attached
 function openLink() {
   if (openEmailLink()) return;
+  const place = location.hash.match(/^#go=(\w+)$/);
+  if (place) { history.replaceState(null, "", location.pathname); return openPlace(place[1]); }
   const name = location.hash.match(/^#friend=([a-z0-9_]{3,20})$/i), getApp = location.hash === "#install";
   if (name || getApp) {
     history.replaceState(null, "", location.pathname);
@@ -709,6 +713,8 @@ function openLink() {
 }
 addEventListener("hashchange", openLink);
 startAccount();
+startNotifications();
 openLink();
 showInstall();
+showNews();
 watchForUpdates();

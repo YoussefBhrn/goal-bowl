@@ -85,7 +85,7 @@ function cardPage(p, mine) {
       ${p.now ? `<div class="part"><h2>Learning now</h2><div class="slips wide">${mine ? `<button class="mini paper c${p.now.color}" data-do="go-month"><span>${esc(p.now.text)}</span></button>` : slip(p.now)}</div></div>` : ""}
       ${p.wall.length ? `<div class="part"><h2>Explored</h2><div class="slips">${p.wall.map(slip).join("")}</div></div>` : ""}
       ${mine ? "" : `<p class="soft">${p.now || p.wall.length ? "Tap a goal to drop it in your own bowl. " : ""}As of ${showDay(p.at)}.</p>`}
-      ${mine ? accountPart() + installPart() + `<div class="part"><h2>Backup</h2><div><p class="soft">${account() ? "Your goals are in your account. You can keep a copy of your own too." : "Everything is stored on this device only. Save a copy now and then."}</p>
+      ${mine ? accountPart() + (signedIn() ? alertsPart() : "") + installPart() + `<div class="part"><h2>Backup</h2><div><p class="soft">${account() ? "Your goals are in your account. You can keep a copy of your own too." : "Everything is stored on this device only. Save a copy now and then."}</p>
         <div class="row tight"><button class="btn quiet" data-do="export">Save a copy</button><button class="btn quiet" data-do="import">Restore</button></div></div></div><p class="soft">Version ${APP_VERSION}</p>` : ""}
   </section>`;
 }

@@ -367,6 +367,21 @@ input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px;
   .sheet.look { max-height: none; }
   .toast { bottom: 34px; }
 }
+/* What's new: slips of paper drop in one by one, then the button */
+.news { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 20px; border: 0; background: none; color: var(--ink); display: grid; place-items: center; overflow-y: auto; }
+.news::backdrop { background: color-mix(in srgb, var(--bg) 40%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); animation: fade .7s; }
+.news-card { width: min(100%, 520px); display: grid; gap: 18px; padding: clamp(26px, 6vw, 46px); background: color-mix(in srgb, var(--bg) 88%, transparent); border: 1px solid var(--line); box-shadow: 0 40px 90px -40px #0008; animation: news-in 1s var(--ease) both; }
+.news-card small { font-size: 15px; color: var(--soft); animation: rise .8s var(--ease) .15s both; }
+.news-card h2 { font: 400 clamp(40px, 9vw, 58px)/1 var(--serif); letter-spacing: -.02em; margin-bottom: 8px; animation: rise .9s var(--ease) .22s both; }
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.news-list li { padding: 15px 18px; background: var(--p); color: var(--pen); line-height: 1.35; box-shadow: 0 1px 0 #0001, 0 10px 22px -14px #0007; transform: rotate(calc(var(--r) / 5)); animation: slip-drop .9s var(--ease) calc(.45s + var(--n) * .14s) both; }
+.news .btn { justify-self: start; min-width: 150px; margin-top: 12px; animation: rise .8s var(--ease) calc(.6s + var(--n) * .14s) both; }
+.news.leaving .news-card { animation: news-out .45s cubic-bezier(.5, 0, .75, 0) forwards; }
+.news.leaving::backdrop { opacity: 0; transition: opacity .45s; }
+@keyframes news-in { from { opacity: 0; transform: translateY(26px) scale(.97); } }
+@keyframes news-out { to { opacity: 0; transform: translateY(-34px) scale(.98); } }
+@keyframes slip-drop { 0% { opacity: 0; transform: translateY(-46px) rotate(var(--r)); } 55% { opacity: 1; } 80% { transform: translateY(3px) rotate(calc(var(--r) / -6)); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

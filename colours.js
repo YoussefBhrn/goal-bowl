@@ -151,10 +151,26 @@ async function setPanel(picture) {
   }
   const { c, fade } = look();
   root.dataset.panel = picture ? Math.max(fade, clearest(sampled.pixels, c)) : 100;
-  // The installed app's window buttons sit on this colour, so it matches the picture behind them
-  $('meta[name="theme-color"]').content = picture && sampled.pixels.length ? average(sampled.pixels.slice(16, 24)) : c.bg;
+  paintCorner();
   root.style.setProperty("--panel", root.dataset.panel + "%");
 }
+// The installed app's window buttons sit on one solid colour that the app can choose (never see-through),
+// so it copies the part of the picture showing just there, in the top right corner
+function paintCorner() {
+  const now = look(), px = sampled.pixels, pictured = $("#backdrop").dataset.now && px.length;
+  let colour = now.c.bg;
+  if (pictured) {
+    const W = innerWidth, k = now.blur * 2.2, w = W + 2 * k, h = innerHeight + 2 * k, r = px.ratio || 1.5;
+    const iw = Math.max(w, h * r), ih = iw / r, left = -k + (w - iw) / 2, top = -k + (h - ih) / 2;
+    const col = (x) => Math.min(23, Math.max(0, Math.floor(((x - left) / iw) * 24)));
+    const row = Math.min(15, Math.max(0, Math.floor(((16 - top) / ih) * 16)));
+    const pick = [];
+    for (let c = col(W - 200); c <= col(W); c++) pick.push(px[row * 24 + c]);
+    colour = average(pick);
+  }
+  $('meta[name="theme-color"]').content = colour;
+}
+addEventListener("resize", () => { clearTimeout(pictureTimer); pictureTimer = setTimeout(paintCorner, 200); });
 const average = (list) => toHex([0, 1, 2].map((i) => list.reduce((sum, h) => sum + rgb(h)[i], 0) / list.length));
 function clearest(pixels, c) {
   if (!pixels.length) return 90;
@@ -172,7 +188,7 @@ function samplePicture(src) {
       ctx.drawImage(img, 0, 0, 24, 16);
       const d = ctx.getImageData(0, 0, 24, 16).data, pixels = [];
       for (let i = 0; i < d.length; i += 4) pixels.push(toHex([d[i], d[i + 1], d[i + 2]]));
-      done(pixels);
+      done(Object.assign(pixels, { ratio: img.width / img.height }));
     };
     img.src = src;
   });
