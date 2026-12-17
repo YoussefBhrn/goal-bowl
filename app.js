@@ -91,7 +91,7 @@ function load() {
 function save() {
   clearTimeout(saveTimer);
   saveTimer = 0;
-  try { localStorage.setItem(STORE, JSON.stringify(state)); return true; }
+  try { localStorage.setItem(STORE, JSON.stringify(state)); noteChange(); return true; }
   catch { toast("Couldn't save. If you just added a picture, try a smaller one."); return false; }
 }
 let saveTimer; // for dragging on the colour wheel, where saving every step would be slow
@@ -571,6 +571,7 @@ const actions = {
   ...colourActions,
   ...socialActions,
   ...installActions,
+  ...accountActions,
   ideas: () => $("#inside")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }),
   cat(el) {
     const left = $(".cats").scrollLeft;
@@ -669,6 +670,7 @@ document.addEventListener("submit", (e) => {
     save(); render(false);
     $("#note-input").focus({ preventScroll: true });
   } else if (kind === "friend") addFriend($("#friend-code").value);
+  else if (kind === "person") requestFriend($("#friend-name").value);
   else if (onSubmit) onSubmit(new FormData(e.target));
 });
 
@@ -692,11 +694,21 @@ $("#app-name").textContent = document.title = APP_NAME;
 go(view);
 // A friend's link opens the app with their profile attached
 function openLink() {
+  if (openEmailLink()) return;
+  const name = location.hash.match(/^#friend=([a-z0-9_]{3,20})$/i), getApp = location.hash === "#install";
+  if (name || getApp) {
+    history.replaceState(null, "", location.pathname);
+    if (getApp) return installSheet();
+    write(ASKED, name[1].toLowerCase());
+    return askPending();
+  }
   if (!location.hash.startsWith("#add=")) return;
   const code = location.hash.slice(5);
   history.replaceState(null, "", location.pathname);
   addFriend(code);
 }
 addEventListener("hashchange", openLink);
+startAccount();
 openLink();
+showInstall();
 watchForUpdates();

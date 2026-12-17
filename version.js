@@ -1,4 +1,4 @@
 /* To release an update: change the number, write what's new, then publish the files.
-   Everyone with the app open sees an Update button in the top corner. */
-self.APP_VERSION = "1.0.0";
-self.APP_NEWS = ["The first release"];
+   Apps update by themselves the next time they open. One that is in use shows an Update button instead. */
+self.APP_VERSION = "1.1.0";
+self.APP_NEWS = ["Accounts: your goals are safe and the same on every device", "Add friends by username, or send them your invite link", "An easier way to install the app", "The app now updates itself"];

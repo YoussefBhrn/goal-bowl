@@ -98,18 +98,24 @@ function sceneArt(id, c) {
 // There is one look for everything: the app, your profile, and what friends see when they open it.
 // While you visit a friend, the app wears theirs.
 function look() {
-  const friend = view === "friend" && state.friends.find((f) => f.id === friendId);
-  return (friend && friend.look) || { ...state, c: state.palette === "custom" ? state.custom : PALETTES[state.palette].c };
+  const friend = view === "friend" && findFriend(friendId);
+  return (friend && (fullCards.get(friendId) || friend.look)) || { ...state, c: state.palette === "custom" ? state.custom : PALETTES[state.palette].c };
 }
 const currentColours = () => ({ ...look().c });
+// My own look, whichever page is open, with the photo if there is one
+const myLook = () => {
+  const { scene, font, pattern, blur, fade } = state;
+  return { c: state.palette === "custom" ? state.custom : PALETTES[state.palette].c, scene, font, pattern, blur, fade, ...(scene === "photo" && { backdrop: state.backdrop }) };
+};
 const lookToShare = () => {
-  const { c, scene, font, pattern, blur, fade } = look();
+  const { c, scene, font, pattern, blur, fade } = myLook();
   return { c, font, pattern, blur, fade, scene: scene === "photo" ? "" : scene }; // a photo is too big to send
 };
 function cleanLook(raw) {
   if (!raw || !Object.keys(COLOURS).every((k) => isHex(raw.c?.[k]))) return null;
   return {
-    c: Object.fromEntries(Object.keys(COLOURS).map((k) => [k, raw.c[k]])), scene: raw.scene in SCENES ? raw.scene : "",
+    c: Object.fromEntries(Object.keys(COLOURS).map((k) => [k, raw.c[k]])), scene: raw.scene in SCENES || (raw.scene === "photo" && isPhoto(raw.backdrop)) ? raw.scene : "",
+    ...(raw.scene === "photo" && isPhoto(raw.backdrop) && { backdrop: raw.backdrop }),
     font: raw.font in FONTS ? raw.font : "marcellus", pattern: raw.pattern in PATTERNS ? raw.pattern : "dots",
     blur: within(raw.blur, 0, 60, 24), fade: within(raw.fade, 30, 95, 62),
   };
@@ -127,7 +133,7 @@ function paintApp(later = false) {
 }
 function paintPicture() {
   const now = look(), back = $("#backdrop");
-  const picture = now.scene === "photo" ? state.backdrop : now.scene ? sceneArt(now.scene, now.c) : "";
+  const picture = now.scene === "photo" ? now.backdrop : now.scene ? sceneArt(now.scene, now.c) : "";
   if (back.dataset.now !== picture) {
     back.dataset.now = picture;
     back.style.backgroundImage = picture ? `url("${picture}")` : "";
@@ -150,9 +156,8 @@ async function setPanel(picture) {
 }
 function clearest(pixels, c) {
   if (!pixels.length) return 90;
-  const sorted = [...pixels].sort((a, b) => light(a) - light(b)), ends = [sorted[0], sorted[sorted.length - 1]];
   const ink = derive(c).match(/--ink:(#\w+)/)[1], goal = Math.min(5, contrast(ink, c.bg));
-  for (let f = 30; f < 100; f += 2) if (ends.every((p) => contrast(ink, mix(p, c.bg, f / 100)) >= goal)) return f;
+  for (let f = 30; f < 100; f += 2) if (pixels.every((p) => contrast(ink, mix(p, c.bg, f / 100)) >= goal)) return f;
   return 100;
 }
 function samplePicture(src) {

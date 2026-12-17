@@ -78,14 +78,14 @@ function cardPage(p, mine) {
   const slip = (g) => `<button class="mini paper c${g.color}" ${mine ? `data-do="go-journey"` : `data-do="borrow" data-text="${esc(g.text)}"`}><span>${esc(g.text)}</span>${g.verdict ? `<small>${VERDICTS[g.verdict]}</small>` : ""}</button>`;
   return `<section class="profile wrap enter">
       <div class="who">${avatar(p)}<div><h1>${p.name ? esc(p.name) : mine ? "Your name" : "No name yet"}</h1>
-        <p class="bio">${p.bio ? esc(p.bio) : mine ? "Add a picture and a few words about yourself." : ""}</p>
+        ${p.username && p.name !== "@" + p.username ? `<p class="soft">@${esc(p.username)}</p>` : ""}<p class="bio">${p.bio ? esc(p.bio) : mine ? "Add a picture and a few words about yourself." : ""}</p>
         <div class="who-do">${mine ? `<button class="btn" data-do="edit-profile">Edit profile</button><button class="btn quiet" data-do="share-code">Share</button>`
-          : `<button class="btn quiet" data-do="go-friends">All friends</button><button class="link" data-do="del-friend" data-id="${esc(p.id)}">Remove</button>`}</div></div></div>
+          : `<button class="btn quiet" data-do="go-friends">All friends</button><button class="link" data-do="${p.username ? "end-friend" : "del-friend"}" data-id="${esc(p.id)}">Remove</button>`}</div></div></div>
       ${p.stats ? `<dl class="stats"><div><dt>Goals explored</dt><dd>${p.stats.goals}</dd></div><div><dt>Time logged</dt><dd>${duration(p.stats.secs)}</dd></div><div><dt>Days shown up</dt><dd>${p.stats.days}</dd></div></dl>` : ""}
       ${p.now ? `<div class="part"><h2>Learning now</h2><div class="slips wide">${mine ? `<button class="mini paper c${p.now.color}" data-do="go-month"><span>${esc(p.now.text)}</span></button>` : slip(p.now)}</div></div>` : ""}
       ${p.wall.length ? `<div class="part"><h2>Explored</h2><div class="slips">${p.wall.map(slip).join("")}</div></div>` : ""}
       ${mine ? "" : `<p class="soft">${p.now || p.wall.length ? "Tap a goal to drop it in your own bowl. " : ""}As of ${showDay(p.at)}.</p>`}
-      ${mine ? installPart() + `<div class="part"><h2>Backup</h2><div><p class="soft">Everything is stored on this device only. Save a copy now and then.</p>
+      ${mine ? accountPart() + installPart() + `<div class="part"><h2>Backup</h2><div><p class="soft">${account() ? "Your goals are in your account. You can keep a copy of your own too." : "Everything is stored on this device only. Save a copy now and then."}</p>
         <div class="row tight"><button class="btn quiet" data-do="export">Save a copy</button><button class="btn quiet" data-do="import">Restore</button></div></div></div><p class="soft">Version ${APP_VERSION}</p>` : ""}
   </section>`;
 }
@@ -93,20 +93,28 @@ const profileView = () => cardPage(myCard(), true);
 
 let friendId = "";
 function friendView() {
-  const friend = state.friends.find((f) => f.id === friendId);
+  const friend = findFriend(friendId);
   if (!friend) { view = "friends"; return friendsView(); }
+  loadFriendPhoto(friendId);
   return cardPage(friend, false);
 }
 function friendsView() {
+  const cards = friendCards(), { asked, rest } = peopleParts(), a = signedIn() && account();
   return `<section class="friends wrap enter">
     <header class="lead"><h1>Friends</h1><p class="soft">See what they're learning, and borrow a goal or two.</p></header>
-    ${state.friends.length ? `<div class="people">${state.friends.map((f) => `<button data-do="open-friend" data-id="${esc(f.id)}">${avatar(f)}<strong>${esc(f.name || "No name yet")}</strong><span class="soft">${f.now ? esc(f.now.text) : `${plural(f.stats?.goals || f.wall.length, "goal")} explored`}</span></button>`).join("")}</div>` : ""}
+    ${asked}${cards.length ? `<div class="people">${cards.map((f) => `<button data-do="open-friend" data-id="${esc(f.id)}">${avatar(f)}<strong>${esc(f.name || "No name yet")}</strong><span class="soft">${f.now ? esc(f.now.text) : `${plural(f.stats?.goals || f.wall.length, "goal")} explored`}</span></button>`).join("")}</div>` : ""}
+    ${a ? `<div class="swap">
+      <form data-form="person"><h2>Add a friend</h2><p class="soft">Type their username. They'll get a request.</p>
+        <label class="sr" for="friend-name">Friend's username</label><div class="add"><input id="friend-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" placeholder="Their username"><button class="btn">Ask</button></div></form>
+      <div><h2>Invite someone</h2><p class="soft">${a.username ? `You're <strong>@${esc(a.username)}</strong>. ` : ""}Send your link and they can add you in one tap.</p>
+        <button class="btn" data-do="invite">Copy my invite link</button></div>
+    </div>${rest}` : `<div class="part join"><h2>Find friends by name</h2><div><p class="soft">With an account, you add friends by username and their profiles stay up to date.</p><div class="row tight"><button class="btn" data-do="sign-up">Create an account</button><button class="btn quiet" data-do="sign-in">Sign in</button></div></div></div>
     <div class="swap">
       <form data-form="friend"><h2>Add a friend</h2><p class="soft">Paste the code they sent you. Paste a newer one any time to update them.</p>
         <label class="sr" for="friend-code">Friend's code</label><div class="add"><input id="friend-code" autocomplete="off" spellcheck="false" placeholder="Their code"><button class="btn">Add</button></div></form>
       <div><h2>Share yours</h2><p class="soft">Your code holds your profile and your look, without photos. Send it to people you trust.</p>
         <button class="btn" data-do="share-code">Copy my code</button></div>
-    </div>
+    </div>`}
   </section>`;
 }
 
@@ -122,6 +130,14 @@ function addFriend(text) {
   toast(known < 0 ? `${card.name || "Friend"} added` : "Profile updated");
 }
 
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done); }
+  catch {
+    openSheet("Copy this", `<p class="soft">Copy all of this and send it to a friend.</p><textarea id="my-code" readonly rows="7">${esc(text)}</textarea>`);
+    $("#my-code").select();
+  }
+}
+
 const socialActions = {
   "go-friends": () => go("friends"),
   "go-journey": () => go("journey"),
@@ -135,12 +151,8 @@ const socialActions = {
     state.ideas.push({ id: uid(), text, color: nextColor() });
     save(); toast("Dropped in your bowl");
   },
-  async "share-code"() {
-    const text = shareText();
-    try { await navigator.clipboard.writeText(text); toast("Copied. Paste it to a friend."); }
-    catch {
-      openSheet("Your code", `<p class="soft">Copy all of this and send it to a friend.</p><textarea id="my-code" readonly rows="7">${esc(text)}</textarea>`);
-      $("#my-code").select();
-    }
+  "share-code"() {
+    if (signedIn()) return accountActions.invite();
+    copyText(shareText(), "Copied. Paste it to a friend.");
   },
 };

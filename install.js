@@ -1,12 +1,21 @@
 "use strict";
 
 /* ---------- Updates ---------- */
-// A new version downloads quietly and waits. Nothing changes until the person presses Update.
-let waiting = null, updating = false;
+// A new version downloads quietly. It switches over by itself when the app has just opened or is out of sight,
+// and never while someone is using it. Until then the Update button lets them do it straight away.
+const OPENED = Date.now();
+let waiting = null, updating = false, touched = false;
+for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => { touched = true; }, { capture: true, once: true });
 
 function offerUpdate(worker) {
   waiting = worker;
-  $("#update").hidden = false;
+  if ((!touched && Date.now() - OPENED < 10000) || document.hidden) quietUpdate();
+  $("#update").hidden = updating;
+}
+function quietUpdate() {
+  if (!waiting || updating || !quiet()) return;
+  updating = true;
+  waiting.postMessage("update");
 }
 function updateSheet() {
   if (!waiting) return;
@@ -22,6 +31,7 @@ async function watchForUpdates() {
   if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
   const worker = navigator.serviceWorker;
   worker.addEventListener("controllerchange", () => { if (updating) location.reload(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) quietUpdate(); });
   try {
     const reg = await worker.register("sw.js", { updateViaCache: "none" });
     if (reg.waiting && worker.controller) offerUpdate(reg.waiting);
@@ -38,26 +48,50 @@ async function watchForUpdates() {
 /* ---------- Installing ---------- */
 let installPrompt = null;
 const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; if (view === "profile" && !sheet.open) render(false); });
-addEventListener("appinstalled", () => { installPrompt = null; if (view === "profile") render(false); });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; showInstall(); });
+addEventListener("appinstalled", () => { installPrompt = null; $("#get-app").hidden = true; if ($("#install-way")) closeSheet(); toast("Installed. Look for it with your other apps."); });
 
+const APPLE = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/.test(navigator.userAgent), WINDOWS = /Windows/.test(navigator.userAgent);
+const brands = () => (navigator.userAgentData?.brands || []).map((b) => b.brand).join() + navigator.userAgent;
+// What to do in browsers that don't hand us an install button
+function installHelp() {
+  const b = brands();
+  if (!location.protocol.startsWith("http") && /Chrome|Edg/.test(b) && !/DuckDuckGo|Ddg|OPR/i.test(b)) return `<p>Open the online version, then press Install there.</p><a class="btn" href="${SITE}#install">Open it</a>`;
+  if (APPLE) return `<ol class="steps"><li>Open this page in Safari.</li><li>Tap Share.</li><li>Tap Add to Home Screen.</li></ol>`;
+  if (/DuckDuckGo|Ddg|Firefox|OPR|Opera/i.test(b) || !/Chrom/i.test(b)) {
+    return WINDOWS ? `<p>This browser can't install apps, but Edge can, and it's already on your computer.</p><a class="btn" href="microsoft-edge:${SITE}#install">Open in Edge</a><p class="soft">Then press Install there.</p>`
+      : `<p>This browser can't install apps. Open the link in Chrome${ANDROID ? "" : " or Edge"} and press Install there.</p><button class="btn" data-do="copy-install">Copy the link</button>`;
+  }
+  if (ANDROID) return `<ol class="steps"><li>Open the browser menu at the top right.</li><li>Tap Install app, or Add to Home screen.</li></ol>`;
+  return /Edg/.test(b) ? `<ol class="steps"><li>Open the … menu at the top right.</li><li>Choose More tools, then Apps.</li><li>Choose Install this site as an app.</li></ol><p class="soft">Already installed? It's in your Start menu.</p>`
+    : `<ol class="steps"><li>Open the ⋮ menu at the top right.</li><li>Choose Cast, save and share.</li><li>Choose Install page as app.</li></ol><p class="soft">Already installed? Look for it with your other apps.</p>`;
+}
+function installSheet() {
+  if (installed()) return toast("You already have the app");
+  openSheet(`Get ${APP_NAME}`, `<p>It gets its own icon and window, works offline and keeps itself up to date.</p><div id="install-way" class="way">${installWay()}</div>
+    <button class="link" data-do="copy-install" style="justify-self:start">Copy the link for a friend</button>`);
+}
+const installWay = () => (installPrompt ? `<button class="btn" data-do="install">Install</button>` : installHelp());
+function showInstall() {
+  $("#get-app").hidden = installed();
+  if ($("#install-way")) $("#install-way").innerHTML = installWay();
+}
 function installPart() {
-  if (installed() || !location.protocol.startsWith("http")) return "";
-  const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!installPrompt && !apple) return "";
-  return `<div class="part"><h2>Get the app</h2><div>${installPrompt
-    ? `<p class="soft">Put it on your home screen or desktop. It opens full screen and works offline.</p><div class="row tight"><button class="btn" data-do="install">Install</button></div>`
-    : `<p class="soft">In Safari, tap Share, then Add to Home Screen.</p>`}</div></div>`;
+  if (installed()) return "";
+  return `<div class="part"><h2>Get the app</h2><div><p class="soft">Put it on your desktop or home screen. It opens in its own window and works offline.</p><div class="row tight"><button class="btn" data-do="get-app">Install</button><button class="link" data-do="copy-install">Copy the link for a friend</button></div></div></div>`;
 }
 
 const installActions = {
   update: updateSheet,
   "update-now"() { updating = true; waiting.postMessage("update"); },
+  "get-app"() { if (installPrompt) installActions.install(); else installSheet(); },
+  "copy-install": () => copyText(SITE + "#install", "Link copied. Paste it to a friend."),
   async install() {
-    if (!installPrompt) return;
+    if (!installPrompt) return installSheet();
     installPrompt.prompt();
     await installPrompt.userChoice;
     installPrompt = null;
-    render(false);
+    showInstall();
   },
 };

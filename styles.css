@@ -60,7 +60,8 @@ svg { display: block; }
 .bar-end { display: flex; align-items: center; gap: 10px; }
 .update { position: relative; min-height: 36px; padding: 0 14px; background: var(--btn); color: var(--on-btn); font-size: 15px; font-weight: 600; animation: rise .8s var(--ease); }
 .update::after { content: ""; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; background: var(--p3); border: 1px solid var(--ink); }
-.me, .look-btn { display: none; }
+.me, .side-end { display: none; }
+.count-dot { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 7px; padding: 0 5px; background: var(--btn); color: var(--on-btn); font-size: 13px; font-weight: 600; }
 .tabs { order: 2; position: relative; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom); background: var(--glass); border-top: 1px solid var(--line); }
 .tabs button { height: 58px; font-size: 15px; opacity: .82; transition: opacity .3s, background-color .3s; }
 .tabs button:hover, .tabs button[aria-current] { opacity: 1; }
@@ -224,6 +225,20 @@ label { display: block; font-weight: 500; }
 .swap { display: grid; gap: 14px; }
 .swap > * { display: grid; gap: 12px; justify-items: start; align-content: start; }
 .swap .add .btn { flex: none; }
+.friends > .part { margin-bottom: 14px; }
+.part p + .row { margin-top: 14px; }
+.swap + .part { margin-top: 14px; }
+.asks .items { width: 100%; }
+.asks .items > li { flex-wrap: wrap; }
+.asks .txt { flex: 1 1 130px; }
+.btn.small { min-height: 44px; padding: 0 18px; }
+
+/* Account and install sheets */
+.trouble { font-weight: 600; }
+.trouble:empty { display: none; }
+.way { display: grid; gap: 16px; }
+.way a.btn { text-decoration: none; display: grid; place-items: center; }
+.steps { margin: 0; padding-left: 1.3em; list-style: decimal; display: grid; gap: 10px; }
 
 /* Sheet: rises on a phone, slides in from the side on a computer */
 .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: 90dvh; margin: 0; padding: 20px 20px calc(26px + env(safe-area-inset-bottom)); border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 93%, transparent); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; --from: translateY(100%); }
@@ -337,7 +352,8 @@ input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px;
   .tabs button:hover, .look-btn:hover { background: var(--card); }
   .tabs button[aria-current] { background: var(--card); border-color: var(--ink); }
   .tabs [data-tab="profile"], .tab-line { display: none; }
-  .look-btn { display: block; order: 3; margin: auto 10px 10px; opacity: .9; transition: background-color .3s; }
+  .side-end { order: 3; margin: auto 10px 10px; padding-top: 14px; display: grid; }
+  .look-btn { opacity: .9; transition: background-color .3s; }
   .sheet { inset: 14px 14px 14px auto; width: 460px; height: auto; max-height: none; padding: 26px 30px 36px; --from: translateX(calc(100% + 14px)); }
   .sheet.look { max-height: none; }
   .toast { bottom: 34px; }
