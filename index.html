@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goal Bowl</title>
+<meta name="description" content="Fill a bowl with things you want to learn. Once a month, draw one.">
+<meta name="theme-color" content="#e6d3d4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Goal Bowl">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+
+<div id="app">
+  <div class="side">
+  <header class="bar">
+    <span class="name" id="app-name">Goal Bowl</span>
+    <div class="bar-end"><button class="update" id="update" data-do="update" hidden>Update</button>
+    <button class="icon-btn" data-do="settings" aria-label="Change the look">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10M19 8h2M3 16h2M11 16h10M13 5h6v6h-6ZM5 13h6v6H5Z"/></svg>
+    </button></div>
+  </header>
+
+  <button class="me" id="me" data-tab="profile"></button>
+  <nav class="tabs" aria-label="Main">
+    <span class="tab-line" aria-hidden="true"></span>
+    <button data-tab="bowl">Bowl</button>
+    <button data-tab="month">Month</button>
+    <button data-tab="journey">Journey</button>
+    <button data-tab="friends">Friends</button>
+    <button data-tab="profile">Profile</button>
+  </nav>
+  <button class="look-btn" data-do="settings">Make it yours</button>
+  </div>
+
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<div id="draw" class="draw" role="dialog" aria-modal="true" aria-label="Your draw" hidden></div>
+<dialog id="sheet" class="sheet"></dialog>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="version.js"></script>
+<script src="colours.js"></script>
+<script src="social.js"></script>
+<script src="install.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
