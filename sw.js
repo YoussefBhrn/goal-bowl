@@ -2,7 +2,7 @@
 // A new version installs beside it and waits. install.js decides when to switch.
 importScripts("version.js");
 const CACHE = `goalbowl-${self.APP_VERSION}`;
-const FILES = ["./", "index.html", "version.js", "styles.css", "colours.js", "social.js", "account.js", "install.js", "notify.js", "app.js", "manifest.webmanifest",
+const FILES = ["./", "index.html", "version.js", "styles.css", "colours.js", "social.js", "account.js", "install.js", "notify.js", "settings.js", "app.js", "manifest.webmanifest",
   "fonts/marcellus.woff2", "fonts/tenor-sans.woff2", "fonts/cormorant.woff2", "fonts/bodoni-moda.woff2", "fonts/hanken-grotesk.woff2",
   "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 

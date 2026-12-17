@@ -303,7 +303,7 @@ function journeyView() {
 
 function render(animate = true) {
   const main = $("#view");
-  main.innerHTML = { bowl: bowlView, month: monthView, journey: journeyView, friends: friendsView, friend: friendView, profile: profileView }[view]();
+  main.innerHTML = { bowl: bowlView, month: monthView, journey: journeyView, friends: friendsView, friend: friendView, profile: profileView, settings: settingsView }[view]();
   paintApp(); // after the page, because a friend's page brings its own colours
   const me = $("#me"), p = state.profile;
   me.innerHTML = `${avatar(p)}<span><strong>${esc(p.name || "Your name")}</strong><small>${state.active ? esc(state.active.text) : "Your profile"}</small></span>`;
@@ -574,6 +574,7 @@ const actions = {
   ...installActions,
   ...accountActions,
   ...notifyActions,
+  ...settingsActions,
   ideas: () => $("#inside")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }),
   cat(el) {
     const left = $(".cats").scrollLeft;

@@ -17,7 +17,7 @@ async function checkPush() {
     pushState = sub && Notification.permission === "granted" ? "on" : "off";
     if (sub && signedIn()) sendSub(sub).catch(() => {}); // the address can change, so it is refreshed now and then
   }
-  if (pushState !== before && view === "profile") refreshPage();
+  if (pushState !== before && view === "settings") refreshPage();
 }
 const sendSub = (sub) => {
   const { endpoint, keys } = sub.toJSON();
@@ -74,7 +74,7 @@ function startNotifications() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPush(); });
 }
 function openPlace(place) {
-  if (!["bowl", "month", "journey", "friends", "profile"].includes(place) || busy) return;
+  if (!["bowl", "month", "journey", "friends", "profile", "settings"].includes(place) || busy) return;
   closeSheet();
   go(place === "bowl" && state.active && state.active.end > Date.now() ? "month" : place);
 }

@@ -4,13 +4,14 @@
 // A new version downloads quietly. It switches over by itself when the app has just opened or is out of sight,
 // and never while someone is using it. Until then the Update button lets them do it straight away.
 const OPENED = Date.now();
-let waiting = null, updating = false, touched = false;
+let waiting = null, updating = false, touched = false, reg = null;
 for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => { touched = true; }, { capture: true, once: true });
 
 function offerUpdate(worker) {
   waiting = worker;
   if ((!touched && Date.now() - OPENED < 10000) || document.hidden) quietUpdate();
   $("#update").hidden = updating;
+  if (view === "settings") render(false);
 }
 function quietUpdate() {
   if (!waiting || updating || !quiet()) return;
@@ -33,7 +34,7 @@ async function watchForUpdates() {
   worker.addEventListener("controllerchange", () => { if (updating) location.reload(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) quietUpdate(); });
   try {
-    const reg = await worker.register("sw.js", { updateViaCache: "none" });
+    reg = await worker.register("sw.js", { updateViaCache: "none" });
     if (reg.waiting && worker.controller) offerUpdate(reg.waiting);
     reg.addEventListener("updatefound", () => {
       const fresh = reg.installing;
@@ -45,13 +46,37 @@ async function watchForUpdates() {
   } catch { /* the app still works, just not offline */ }
 }
 
+// The button in Settings: asks the website for a newer version right now
+async function checkForUpdate(el) {
+  if (waiting) return updateSheet();
+  if (!reg) return toast(location.protocol.startsWith("http") ? "Updates aren't available in this browser" : "Open the online version to get updates");
+  el.disabled = true;
+  el.textContent = "Checking…";
+  try {
+    await reg.update();
+    const fresh = reg.installing;
+    if (fresh) { // it downloads every file before it can be used
+      await new Promise((done) => {
+        const end = () => { if (fresh.state === "installed" || fresh.state === "redundant") done(); };
+        fresh.addEventListener("statechange", end);
+        setTimeout(done, 60000);
+        end();
+      });
+    }
+    if (reg.waiting && !waiting) offerUpdate(reg.waiting);
+    if (waiting) return updateSheet();
+    toast(fresh ? "The update didn't finish downloading. Try again in a moment." : `You have the latest version, ${APP_VERSION}`);
+  } catch { toast("Can't reach the internet. Check your connection."); }
+  finally { if (el.isConnected) { el.disabled = false; el.textContent = "Check for updates"; } }
+}
+
 /* ---------- What's new ---------- */
 // After an update, a short page says what changed before the app carries on
 const SEEN = "goalbowl.version";
-function showNews() {
+function showNews(again) {
   let seen = null, used = false;
-  try { seen = localStorage.getItem(SEEN); used = localStorage.getItem(STORE) !== null; localStorage.setItem(SEEN, APP_VERSION); } catch { return; }
-  if (seen === APP_VERSION || (!seen && !used) || !APP_NEWS.length) return; // nothing new, or a brand new person
+  try { seen = localStorage.getItem(SEEN); used = localStorage.getItem(STORE) !== null; localStorage.setItem(SEEN, APP_VERSION); } catch { if (!again) return; }
+  if (!APP_NEWS.length || (!again && (seen === APP_VERSION || (!seen && !used)))) return; // nothing new, or a brand new person
   const box = document.createElement("dialog");
   box.className = "news";
   box.setAttribute("aria-labelledby", "news-title");

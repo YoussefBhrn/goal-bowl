@@ -189,7 +189,7 @@ async function loadPeople() {
   people = next;
   fullCards.clear();
   write(PEOPLE, next);
-  if (["friends", "friend", "profile"].includes(view)) refreshPage();
+  if (["friends", "friend", "profile", "settings"].includes(view)) refreshPage();
   markRequests();
 }
 // A friend's own background photo is big, so it is only fetched when their page is opened
@@ -256,7 +256,7 @@ function signInSheet() {
 }
 // When a login has run out, the goals here still belong to that person
 const blockedByOther = (email) => { const a = account(); return !!a && a.email.toLowerCase() !== email.toLowerCase(); };
-const otherPerson = () => `This device still holds the goals of ${account().email}. Sign in as them, or sign out from the profile page first.`;
+const otherPerson = () => `This device still holds the goals of ${account().email}. Sign in as them, or sign out in Settings first.`;
 
 async function finishSignIn(s, wanted) {
   const had = account() || listIds(state).length;
@@ -340,7 +340,7 @@ function accountPart() {
   if (!a) return `<div class="part"><h2>Your account</h2><div><p class="soft">Keep your goals safe, see them on every device, and add friends by name.</p><div class="row tight"><button class="btn" data-do="sign-up">Create an account</button><button class="btn quiet" data-do="sign-in">Sign in</button></div></div></div>`;
   if (a.out) return `<div class="part"><h2>Your account</h2><div><p class="soft">You've been signed out, so new changes stay on this device until you sign in again.</p><div class="row tight"><button class="btn" data-do="sign-in">Sign in</button><button class="btn quiet" data-do="sign-out">Remove from this device</button></div></div></div>`;
   return `<div class="part"><h2>Your account</h2><div><p>${a.username ? `<strong>@${esc(a.username)}</strong><br>` : ""}<span class="soft">${esc(a.email)}. Your goals save to your account by themselves.</span></p>
-    <div class="row tight">${a.username ? "" : `<button class="btn" data-do="pick-username">Pick a username</button>`}<button class="btn quiet" data-do="sign-out">Sign out</button><button class="link" data-do="delete-account">Delete account</button></div></div></div>`;
+    <div class="row tight">${a.username ? "" : `<button class="btn" data-do="pick-username">Pick a username</button>`}<button class="btn quiet" data-do="change-password">Change password</button><button class="btn quiet" data-do="sign-out">Sign out</button><button class="link" data-do="delete-account">Delete account</button></div></div></div>`;
 }
 function peopleParts() {
   const asked = people.filter((p) => p.status === "asked"), sent = people.filter((p) => p.status === "sent"), blocked = people.filter((p) => p.status === "blocked");
