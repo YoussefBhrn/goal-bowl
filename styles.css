@@ -52,6 +52,12 @@ svg { display: block; }
 .wco { --top: env(titlebar-area-height, 33px); }
 .wco .drag { display: block; position: fixed; z-index: 7; left: env(titlebar-area-x, 0); top: env(titlebar-area-y, 0); width: env(titlebar-area-width, calc(100% - 140px)); height: var(--top); -webkit-app-region: drag; app-region: drag; }
 .wco #app { padding-top: var(--top); }
+/* Windows paints its buttons on a solid colour, so that colour softly fades into the picture below and beside them */
+.corner { display: none; }
+.wco .corner { display: block; position: fixed; top: 0; right: 0; pointer-events: none; height: calc(var(--top) + 36px);
+  width: calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100% - 140px)) + 110px);
+  background: linear-gradient(var(--corner, transparent) var(--top), transparent);
+  -webkit-mask: linear-gradient(to right, transparent, #000 110px); mask: linear-gradient(to right, transparent, #000 110px); }
 .wco .bar { height: 58px; padding-top: 0; }
 #app { position: relative; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .side { display: contents; }

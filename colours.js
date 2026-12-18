@@ -169,6 +169,7 @@ function paintCorner() {
     colour = average(pick);
   }
   $('meta[name="theme-color"]').content = colour;
+  $(".corner").style.setProperty("--corner", colour);
 }
 addEventListener("resize", () => { clearTimeout(pictureTimer); pictureTimer = setTimeout(paintCorner, 200); });
 const average = (list) => toHex([0, 1, 2].map((i) => list.reduce((sum, h) => sum + rgb(h)[i], 0) / list.length));
